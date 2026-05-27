@@ -22,6 +22,7 @@ import static com.google.common.base.Preconditions.checkArgument;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
@@ -105,6 +106,7 @@ public class ManagedLedgerConfig {
     private String shadowSourceName;
     @Getter
     private boolean persistIndividualAckAsLongArray;
+    private Map<String, byte[]> additionalLedgerMetadata = Collections.emptyMap();
 
     public boolean isCreateIfMissing() {
         return createIfMissing;
@@ -117,6 +119,16 @@ public class ManagedLedgerConfig {
 
     public ManagedLedgerConfig setPersistIndividualAckAsLongArray(boolean persistIndividualAckAsLongArray) {
         this.persistIndividualAckAsLongArray = persistIndividualAckAsLongArray;
+        return this;
+    }
+
+    public Map<String, byte[]> getAdditionalLedgerMetadata() {
+        return additionalLedgerMetadata;
+    }
+
+    public ManagedLedgerConfig setAdditionalLedgerMetadata(Map<String, byte[]> additionalLedgerMetadata) {
+        this.additionalLedgerMetadata = additionalLedgerMetadata != null
+                ? additionalLedgerMetadata : Collections.emptyMap();
         return this;
     }
 

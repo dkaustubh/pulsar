@@ -134,6 +134,7 @@ import org.apache.bookkeeper.mledger.ManagedLedgerFactoryMXBean;
 import org.apache.bookkeeper.mledger.Position;
 import org.apache.bookkeeper.mledger.PositionBound;
 import org.apache.bookkeeper.mledger.PositionFactory;
+import org.apache.bookkeeper.mledger.impl.LedgerMetadataUtils;
 import org.apache.bookkeeper.mledger.impl.ManagedCursorImpl.VoidCallback;
 import org.apache.bookkeeper.mledger.impl.MetaStore.MetaStoreCallback;
 import org.apache.bookkeeper.mledger.impl.cache.EntryCache;
@@ -3772,6 +3773,33 @@ public class ManagedLedgerTest extends MockedBookKeeperTestCase {
         assertEquals(config.getProperties().size(), 1);
         assertTrue(config.getProperties().containsKey("key"));
         assertEquals(config.getProperties().get("key"), "value");
+    }
+
+    @Test(timeOut = 10000)
+    public void testManagedLedgerWithAdditionalLedgerMetadata() throws Exception {
+        ManagedLedgerConfig managedLedgerConfig = new ManagedLedgerConfig();
+        initManagedLedgerConfig(managedLedgerConfig);
+        String owningTopic = "persistent://tenant/ns/my-topic";
+        managedLedgerConfig.setAdditionalLedgerMetadata(
+                LedgerMetadataUtils.buildMetadataForTransactionBuffer(owningTopic));
+        ManagedLedgerImpl ledger = (ManagedLedgerImpl) factory.open("my_txn_buffer_ledger", managedLedgerConfig);
+        assertFalse(ledger.createdLedgerCustomMetadata.isEmpty());
+
+        // The component tag must be overridden to "transaction-buffer"
+        byte[] component = ledger.createdLedgerCustomMetadata.get(LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT);
+        assertNotNull(component);
+        assertEquals(new String(component, StandardCharsets.UTF_8), "transaction-buffer");
+
+        // The owning topic must be present
+        byte[] topicBytes = ledger.createdLedgerCustomMetadata
+                .get(LedgerMetadataUtils.METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC);
+        assertNotNull(topicBytes);
+        assertEquals(new String(topicBytes, StandardCharsets.UTF_8), owningTopic);
+
+        // The application tag must still be "pulsar"
+        byte[] application = ledger.createdLedgerCustomMetadata.get(LedgerMetadataUtils.METADATA_PROPERTY_APPLICATION);
+        assertNotNull(application);
+        assertEquals(new String(application, StandardCharsets.UTF_8), "pulsar");
     }
 
     private void setFieldValue(Class<?> clazz, Object classObj, String fieldName, Object fieldValue) throws Exception {

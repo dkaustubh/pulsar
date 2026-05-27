@@ -42,6 +42,9 @@ public final class LedgerMetadataUtils {
     public static final byte[] METADATA_PROPERTY_COMPONENT_DELAYED_INDEX_BUCKET =
             "delayed-index-bucket".getBytes(StandardCharsets.UTF_8);
 
+    public static final byte[] METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER =
+            "transaction-buffer".getBytes(StandardCharsets.UTF_8);
+
     public static final String METADATA_PROPERTY_MANAGED_LEDGER_NAME = "pulsar/managed-ledger";
     public static final String METADATA_PROPERTY_CURSOR_NAME = "pulsar/cursor";
     public static final String METADATA_PROPERTY_COMPACTEDTOPIC = "pulsar/compactedTopic";
@@ -51,6 +54,8 @@ public final class LedgerMetadataUtils {
     public static final String METADATA_PROPERTY_DELAYED_INDEX_BUCKET_KEY = "pulsar/delayedIndexBucketKey";
     public static final String METADATA_PROPERTY_DELAYED_INDEX_TOPIC = "pulsar/delayedIndexTopic";
     public static final String METADATA_PROPERTY_DELAYED_INDEX_CURSOR = "pulsar/delayedIndexCursor";
+
+    public static final String METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC = "pulsar/transactionBufferTopic";
 
     /**
      * Build base metadata for every ManagedLedger.
@@ -123,6 +128,24 @@ public final class LedgerMetadataUtils {
                 METADATA_PROPERTY_DELAYED_INDEX_BUCKET_KEY, bucketKey.getBytes(StandardCharsets.UTF_8),
                 METADATA_PROPERTY_DELAYED_INDEX_TOPIC, topicName.getBytes(StandardCharsets.UTF_8),
                 METADATA_PROPERTY_DELAYED_INDEX_CURSOR, cursorName.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    /**
+     * Build metadata for a transaction buffer ledger.
+     *
+     * <p>Transaction buffer ledgers are managed ledgers that back the transaction pending-ack store
+     * for a subscription, or the transaction coordinator log. Tagging them with this metadata allows
+     * operators to distinguish them from regular topic managed ledgers when inspecting BookKeeper.
+     *
+     * @param topicName the fully-qualified name of the owning topic (or coordinator topic)
+     * @return an immutable map that identifies the ledger as a transaction-buffer ledger
+     */
+    public static Map<String, byte[]> buildMetadataForTransactionBuffer(String topicName) {
+        return Map.of(
+                METADATA_PROPERTY_APPLICATION, METADATA_PROPERTY_APPLICATION_PULSAR,
+                METADATA_PROPERTY_COMPONENT, METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER,
+                METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC, topicName.getBytes(StandardCharsets.UTF_8)
         );
     }
 
