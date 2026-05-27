@@ -2051,6 +2051,47 @@ public class BrokerServiceTest extends BrokerTestBase {
         assertFalse(MockTopicPoliciesService.FAILED_TOPICS.contains(topicName));
     }
 
+    @Test
+    public void testTransactionBufferTopicsGetTransactionBufferMetadata() throws Exception {
+        final BrokerService brokerService = pulsar.getBrokerService();
+        final String namespace = "prop/" + UUID.randomUUID();
+        admin.namespaces().createNamespace(namespace);
+
+        // Regular topic must NOT carry transaction-buffer metadata.
+        final String normalTopic = "persistent://" + namespace + "/normal-topic";
+        ManagedLedgerConfig normalConfig =
+                brokerService.getManagedLedgerConfig(TopicName.get(normalTopic)).join();
+        assertNull(normalConfig.getBookKeeperCustomMetadata()
+                .get(org.apache.bookkeeper.mledger.impl.LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT));
+
+        // Every transaction-buffer system topic variant must carry the correct metadata.
+        String[] txnBufferTopics = {
+            "persistent://" + namespace + "/" + SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT,
+            "persistent://" + namespace + "/" + SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT_SEGMENTS,
+            "persistent://" + namespace + "/" + SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT_INDEXES,
+            "persistent://" + namespace + "/some-topic" + SystemTopicNames.PENDING_ACK_STORE_SUFFIX,
+        };
+        for (String topicStr : txnBufferTopics) {
+            TopicName topicName = TopicName.get(topicStr);
+            ManagedLedgerConfig config = brokerService.getManagedLedgerConfig(topicName).join();
+            Map<String, byte[]> bkMeta = config.getBookKeeperCustomMetadata();
+
+            assertNotNull(bkMeta, "bookKeeperCustomMetadata must not be null for " + topicStr);
+
+            byte[] component = bkMeta.get(
+                    org.apache.bookkeeper.mledger.impl.LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT);
+            assertNotNull(component, "component tag missing for " + topicStr);
+            assertEquals(new String(component, StandardCharsets.UTF_8), "transaction-buffer",
+                    "wrong component value for " + topicStr);
+
+            byte[] owningTopic = bkMeta.get(
+                    org.apache.bookkeeper.mledger.impl.LedgerMetadataUtils.METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC);
+            assertNotNull(owningTopic, "owning-topic tag missing for " + topicStr);
+            assertEquals(new String(owningTopic, StandardCharsets.UTF_8), topicName.toString(),
+                    "wrong owning-topic value for " + topicStr);
+        }
+    }
+
     static class MockTopicPoliciesService extends TopicPoliciesService.TopicPoliciesServiceDisabled {
 
         static final Set<TopicName> FAILED_TOPICS = ConcurrentHashMap.newKeySet();
