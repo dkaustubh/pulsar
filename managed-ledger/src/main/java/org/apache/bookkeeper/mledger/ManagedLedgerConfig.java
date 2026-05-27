@@ -22,6 +22,7 @@ import static com.google.common.base.Preconditions.checkArgument;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
@@ -78,6 +79,7 @@ public class ManagedLedgerConfig {
     private boolean unackedRangesOpenCacheSetEnabled = true;
     private Class<? extends EnsemblePlacementPolicy>  bookKeeperEnsemblePlacementPolicyClassName;
     private Map<String, Object> bookKeeperEnsemblePlacementPolicyProperties;
+    private Map<String, byte[]> bookKeeperCustomMetadata = Collections.emptyMap();
     private LedgerOffloader ledgerOffloader = NullLedgerOffloader.INSTANCE;
     private int newEntriesCheckDelayInMillis = 10;
     private Clock clock = Clock.systemUTC();
@@ -711,6 +713,28 @@ public class ManagedLedgerConfig {
         this.bookKeeperEnsemblePlacementPolicyProperties = bookKeeperEnsemblePlacementPolicyProperties;
     }
 
+    /**
+     * Returns the extra custom metadata entries that will be attached to every BookKeeper ledger
+     * created for this managed ledger.  The map is merged on top of the base managed-ledger
+     * metadata (application, component, managed-ledger name) so callers can override the
+     * {@code component} tag or add purpose-specific keys such as
+     * {@code pulsar/transactionBufferTopic}.
+     *
+     * @return an unmodifiable view of the custom metadata map; never {@code null}
+     */
+    public Map<String, byte[]> getBookKeeperCustomMetadata() {
+        return bookKeeperCustomMetadata;
+    }
+
+    /**
+     * Sets extra custom metadata entries to be attached to every BookKeeper ledger created for
+     * this managed ledger.
+     *
+     * @param bookKeeperCustomMetadata the metadata map; must not be {@code null}
+     */
+    public void setBookKeeperCustomMetadata(Map<String, byte[]> bookKeeperCustomMetadata) {
+        this.bookKeeperCustomMetadata = bookKeeperCustomMetadata;
+    }
 
     public Map<String, String> getProperties() {
         return properties;

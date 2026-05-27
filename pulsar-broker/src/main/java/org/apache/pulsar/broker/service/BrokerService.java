@@ -92,6 +92,7 @@ import org.apache.bookkeeper.mledger.ManagedLedgerConfig;
 import org.apache.bookkeeper.mledger.ManagedLedgerException;
 import org.apache.bookkeeper.mledger.ManagedLedgerException.ManagedLedgerNotFoundException;
 import org.apache.bookkeeper.mledger.ManagedLedgerFactory;
+import org.apache.bookkeeper.mledger.impl.LedgerMetadataUtils;
 import org.apache.bookkeeper.mledger.impl.NonAppendableLedgerOffloader;
 import org.apache.bookkeeper.mledger.util.Futures;
 import org.apache.commons.collections4.MapUtils;
@@ -2290,6 +2291,10 @@ public class BrokerService implements Closeable {
                     serviceConfig.isAcknowledgmentAtBatchIndexLevelEnabled());
             managedLedgerConfig.setNewEntriesCheckDelayInMillis(
                     serviceConfig.getManagedLedgerNewEntriesCheckDelayInMillis());
+            if (SystemTopicNames.isTransactionBufferOrPendingAckSystemTopicName(topicName)) {
+                managedLedgerConfig.setBookKeeperCustomMetadata(
+                        LedgerMetadataUtils.buildMetadataForTransactionBuffer(topicName.toString()));
+            }
             return managedLedgerConfig;
         }).exceptionally(ex -> {
             final Throwable rc = FutureUtil.unwrapCompletionException(ex);
