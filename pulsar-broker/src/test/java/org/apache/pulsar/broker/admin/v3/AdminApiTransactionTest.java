@@ -28,7 +28,9 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,8 +39,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import lombok.Cleanup;
+import org.apache.bookkeeper.client.PulsarMockBookKeeper;
+import org.apache.bookkeeper.client.PulsarMockLedgerHandle;
 import org.apache.bookkeeper.mledger.Position;
 import org.apache.bookkeeper.mledger.PositionFactory;
+import org.apache.bookkeeper.mledger.impl.LedgerMetadataUtils;
 import org.apache.http.HttpStatus;
 import org.apache.pulsar.broker.BrokerTestUtil;
 import org.apache.pulsar.broker.ServiceConfiguration;
@@ -1171,6 +1176,63 @@ public class AdminApiTransactionTest extends MockedPulsarServiceBaseTest {
         assertNotNull(internalStats.ledgers.get(0).metadata);
         assertEquals(persistentTopicStats.ledgers.size(), internalStats.ledgers.size());
         assertEquals(persistentTopicStats.cursors.size(), internalStats.cursors.size());
+    }
+
+    @Test(timeOut = 30000)
+    public void testTransactionBufferLedgerMetadataTagging() throws Exception {
+        initTransaction(1);
+        pulsar.getConfig().setTransactionBufferSegmentedSnapshotEnabled(false);
+
+        // Produce a message inside a transaction and abort it so the transaction buffer
+        // writes at least one snapshot entry, which forces the snapshot managed ledger to
+        // create a BookKeeper data ledger.
+        final String topic = "persistent://public/default/testTxnBufferLedgerMetadata";
+        @Cleanup
+        Producer<byte[]> producer = pulsarClient.newProducer(Schema.BYTES).topic(topic).create();
+        Transaction txn = getTransaction();
+        producer.newMessage(txn).value("msg".getBytes()).send();
+        txn.abort().get();
+
+        // The snapshot topic for the namespace that owns `topic`.
+        final String snapshotTopicName = "persistent://public/default/"
+                + SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT;
+
+        // Wait until the snapshot managed ledger has been opened and at least one BK ledger
+        // has been created for it.
+        PulsarMockBookKeeper mockBk = (PulsarMockBookKeeper) pulsar.getBookKeeperClient();
+        Awaitility.await().untilAsserted(() -> {
+            long txnBufferLedgerCount = mockBk.getLedgerMap().values().stream()
+                    .filter(lh -> {
+                        Map<String, byte[]> meta = lh.getLedgerMetadata().getCustomMetadata();
+                        byte[] component = meta.get(LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT);
+                        return component != null && Arrays.equals(
+                                component,
+                                LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER);
+                    })
+                    .count();
+            assertTrue(txnBufferLedgerCount > 0,
+                    "Expected at least one ledger tagged with component=transaction-buffer");
+        });
+
+        // Verify every transaction-buffer ledger carries the correct owning-topic tag.
+        for (PulsarMockLedgerHandle lh : mockBk.getLedgerMap().values()) {
+            Map<String, byte[]> meta = lh.getLedgerMetadata().getCustomMetadata();
+            byte[] component = meta.get(LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT);
+            if (component == null || !Arrays.equals(
+                    component, LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER)) {
+                continue;
+            }
+
+            // application tag must be "pulsar"
+            byte[] application = meta.get(LedgerMetadataUtils.METADATA_PROPERTY_APPLICATION);
+            assertNotNull(application, "application tag must be present on transaction-buffer ledger");
+            assertEquals(new String(application, StandardCharsets.UTF_8), "pulsar");
+
+            // owning-topic tag must point to the snapshot system topic
+            byte[] topicTag = meta.get(LedgerMetadataUtils.METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC);
+            assertNotNull(topicTag, "pulsar/transactionBufferTopic tag must be present");
+            assertEquals(new String(topicTag, StandardCharsets.UTF_8), snapshotTopicName);
+        }
     }
 
     @Test

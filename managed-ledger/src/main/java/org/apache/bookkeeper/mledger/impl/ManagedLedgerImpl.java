@@ -387,7 +387,10 @@ public class ManagedLedgerImpl implements ManagedLedger, CreateCallback {
         this.store = store;
         this.name = name;
         this.log = slog.with().attr("managedLedger", name).build();
-        this.ledgerMetadata = LedgerMetadataUtils.buildBaseManagedLedgerMetadata(name);
+        Map<String, byte[]> baseLedgerMetadata =
+                new HashMap<>(LedgerMetadataUtils.buildBaseManagedLedgerMetadata(name));
+        baseLedgerMetadata.putAll(config.getAdditionalLedgerMetadata());
+        this.ledgerMetadata = Collections.unmodifiableMap(baseLedgerMetadata);
         this.digestType = BookKeeper.DigestType.fromApiDigestType(config.getDigestType());
         this.scheduledExecutor = scheduledExecutor;
         this.executor = bookKeeper.getMainWorkerPool().chooseThread(name);

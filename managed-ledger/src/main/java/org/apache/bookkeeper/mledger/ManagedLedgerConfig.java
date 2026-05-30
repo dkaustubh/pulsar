@@ -22,6 +22,7 @@ import static com.google.common.base.Preconditions.checkArgument;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
@@ -105,6 +106,22 @@ public class ManagedLedgerConfig {
     private String shadowSourceName;
     @Getter
     private boolean persistIndividualAckAsLongArray;
+
+    /**
+     * Extra BookKeeper custom-metadata entries that are merged into (and override) the base
+     * {@code application}/{@code component}/{@code pulsar/managed-ledger} tags on every data
+     * ledger created by this managed ledger.  Callers use this to stamp purpose-specific labels
+     * (e.g. {@code component=transaction-buffer}) without having to subclass
+     * {@code ManagedLedgerImpl}.
+     */
+    @Getter
+    private Map<String, byte[]> additionalLedgerMetadata = Collections.emptyMap();
+
+    public ManagedLedgerConfig setAdditionalLedgerMetadata(Map<String, byte[]> additionalLedgerMetadata) {
+        this.additionalLedgerMetadata = additionalLedgerMetadata != null
+                ? additionalLedgerMetadata : Collections.emptyMap();
+        return this;
+    }
 
     public boolean isCreateIfMissing() {
         return createIfMissing;
