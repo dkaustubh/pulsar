@@ -52,6 +52,10 @@ public final class LedgerMetadataUtils {
     public static final String METADATA_PROPERTY_DELAYED_INDEX_TOPIC = "pulsar/delayedIndexTopic";
     public static final String METADATA_PROPERTY_DELAYED_INDEX_CURSOR = "pulsar/delayedIndexCursor";
 
+    public static final byte[] METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER =
+            "transaction-buffer".getBytes(StandardCharsets.UTF_8);
+    public static final String METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC = "pulsar/transactionBufferTopic";
+
     /**
      * Build base metadata for every ManagedLedger.
      *
@@ -104,6 +108,25 @@ public final class LedgerMetadataUtils {
                 METADATA_PROPERTY_APPLICATION, METADATA_PROPERTY_APPLICATION_PULSAR,
                 METADATA_PROPERTY_COMPONENT, METADATA_PROPERTY_COMPONENT_SCHEMA,
                 METADATA_PROPERTY_SCHEMAID, schemaId.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    /**
+     * Build metadata for a transaction buffer snapshot ledger.
+     *
+     * <p>The returned map carries the standard {@code application} and {@code component} tags
+     * (set to {@code "transaction-buffer"}) together with the name of the owning user topic,
+     * making transaction buffer ledgers clearly distinguishable from regular managed-ledger
+     * data ledgers in BookKeeper.
+     *
+     * @param topicName the fully-qualified name of the user topic that owns this snapshot
+     * @return an immutable map describing the transaction buffer ledger
+     */
+    public static Map<String, byte[]> buildMetadataForTransactionBuffer(String topicName) {
+        return Map.of(
+                METADATA_PROPERTY_APPLICATION, METADATA_PROPERTY_APPLICATION_PULSAR,
+                METADATA_PROPERTY_COMPONENT, METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER,
+                METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC, topicName.getBytes(StandardCharsets.UTF_8)
         );
     }
 
