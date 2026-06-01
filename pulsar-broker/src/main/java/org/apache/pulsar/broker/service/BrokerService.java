@@ -92,6 +92,7 @@ import org.apache.bookkeeper.mledger.ManagedLedgerConfig;
 import org.apache.bookkeeper.mledger.ManagedLedgerException;
 import org.apache.bookkeeper.mledger.ManagedLedgerException.ManagedLedgerNotFoundException;
 import org.apache.bookkeeper.mledger.ManagedLedgerFactory;
+import org.apache.bookkeeper.mledger.impl.LedgerMetadataUtils;
 import org.apache.bookkeeper.mledger.impl.NonAppendableLedgerOffloader;
 import org.apache.bookkeeper.mledger.util.Futures;
 import org.apache.commons.collections4.MapUtils;
@@ -2290,6 +2291,7 @@ public class BrokerService implements Closeable {
                     serviceConfig.isAcknowledgmentAtBatchIndexLevelEnabled());
             managedLedgerConfig.setNewEntriesCheckDelayInMillis(
                     serviceConfig.getManagedLedgerNewEntriesCheckDelayInMillis());
+            setTransactionBufferLedgerMetadata(topicName, managedLedgerConfig);
             return managedLedgerConfig;
         }).exceptionally(ex -> {
             final Throwable rc = FutureUtil.unwrapCompletionException(ex);
@@ -2305,6 +2307,22 @@ public class BrokerService implements Closeable {
             throw FutureUtil.wrapToCompletionException(
                     new ServiceUnitNotReadyException(errorInfo));
         });
+    }
+
+    private static void setTransactionBufferLedgerMetadata(TopicName topicName,
+                                                            ManagedLedgerConfig managedLedgerConfig) {
+        String localName = TopicName.get(topicName.getPartitionedTopicName()).getLocalName();
+        String fullTopicName = topicName.getPartitionedTopicName();
+        if (SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT.equals(localName)) {
+            managedLedgerConfig.setLedgerCustomMetadata(
+                    LedgerMetadataUtils.buildMetadataForTransactionBufferSnapshot(fullTopicName));
+        } else if (SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT_SEGMENTS.equals(localName)) {
+            managedLedgerConfig.setLedgerCustomMetadata(
+                    LedgerMetadataUtils.buildMetadataForTransactionBufferSnapshotSegment(fullTopicName));
+        } else if (SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT_INDEXES.equals(localName)) {
+            managedLedgerConfig.setLedgerCustomMetadata(
+                    LedgerMetadataUtils.buildMetadataForTransactionBufferSnapshotIndex(fullTopicName));
+        }
     }
 
     private void addTopicToStatsMaps(TopicName topicName, Topic topic) {

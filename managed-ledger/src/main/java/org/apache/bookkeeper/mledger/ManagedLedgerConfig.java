@@ -87,6 +87,10 @@ public class ManagedLedgerConfig {
     private long inactiveOffloadedLedgerEvictionTimeMs = 0;
     @Getter
     @Setter
+    private Map<String, byte[]> ledgerCustomMetadata;
+
+    @Getter
+    @Setter
     private boolean cacheEvictionByMarkDeletedPosition = false;
     @Getter
     @Setter

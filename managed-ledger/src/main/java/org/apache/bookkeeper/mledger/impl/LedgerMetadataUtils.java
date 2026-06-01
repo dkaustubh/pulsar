@@ -52,6 +52,15 @@ public final class LedgerMetadataUtils {
     public static final String METADATA_PROPERTY_DELAYED_INDEX_TOPIC = "pulsar/delayedIndexTopic";
     public static final String METADATA_PROPERTY_DELAYED_INDEX_CURSOR = "pulsar/delayedIndexCursor";
 
+    public static final byte[] METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT =
+            "transaction-buffer-snapshot".getBytes(StandardCharsets.UTF_8);
+    public static final byte[] METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT_SEGMENT =
+            "transaction-buffer-snapshot-segment".getBytes(StandardCharsets.UTF_8);
+    public static final byte[] METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT_INDEX =
+            "transaction-buffer-snapshot-index".getBytes(StandardCharsets.UTF_8);
+
+    public static final String METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC = "pulsar/transactionBufferTopic";
+
     /**
      * Build base metadata for every ManagedLedger.
      *
@@ -123,6 +132,48 @@ public final class LedgerMetadataUtils {
                 METADATA_PROPERTY_DELAYED_INDEX_BUCKET_KEY, bucketKey.getBytes(StandardCharsets.UTF_8),
                 METADATA_PROPERTY_DELAYED_INDEX_TOPIC, topicName.getBytes(StandardCharsets.UTF_8),
                 METADATA_PROPERTY_DELAYED_INDEX_CURSOR, cursorName.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    /**
+     * Build metadata for a transaction buffer snapshot ledger.
+     *
+     * @param topicName the fully-qualified name of the transaction buffer snapshot system topic
+     * @return an immutable map which describes the transaction buffer snapshot ledger
+     */
+    public static Map<String, byte[]> buildMetadataForTransactionBufferSnapshot(String topicName) {
+        return Map.of(
+                METADATA_PROPERTY_APPLICATION, METADATA_PROPERTY_APPLICATION_PULSAR,
+                METADATA_PROPERTY_COMPONENT, METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT,
+                METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC, topicName.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    /**
+     * Build metadata for a transaction buffer snapshot segment ledger.
+     *
+     * @param topicName the fully-qualified name of the transaction buffer snapshot segments system topic
+     * @return an immutable map which describes the transaction buffer snapshot segment ledger
+     */
+    public static Map<String, byte[]> buildMetadataForTransactionBufferSnapshotSegment(String topicName) {
+        return Map.of(
+                METADATA_PROPERTY_APPLICATION, METADATA_PROPERTY_APPLICATION_PULSAR,
+                METADATA_PROPERTY_COMPONENT, METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT_SEGMENT,
+                METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC, topicName.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    /**
+     * Build metadata for a transaction buffer snapshot index ledger.
+     *
+     * @param topicName the fully-qualified name of the transaction buffer snapshot indexes system topic
+     * @return an immutable map which describes the transaction buffer snapshot index ledger
+     */
+    public static Map<String, byte[]> buildMetadataForTransactionBufferSnapshotIndex(String topicName) {
+        return Map.of(
+                METADATA_PROPERTY_APPLICATION, METADATA_PROPERTY_APPLICATION_PULSAR,
+                METADATA_PROPERTY_COMPONENT, METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT_INDEX,
+                METADATA_PROPERTY_TRANSACTION_BUFFER_TOPIC, topicName.getBytes(StandardCharsets.UTF_8)
         );
     }
 
