@@ -107,6 +107,13 @@ public class SystemTopicNames {
                 || topic.endsWith(PENDING_ACK_STORE_SUFFIX);
     }
 
+    public static boolean isTransactionBufferSnapshotSystemTopicName(TopicName topicName) {
+        String topic = topicName.getPartitionedTopicName();
+        return topic.endsWith(TRANSACTION_BUFFER_SNAPSHOT)
+                || topic.endsWith(TRANSACTION_BUFFER_SNAPSHOT_SEGMENTS)
+                || topic.endsWith(TRANSACTION_BUFFER_SNAPSHOT_INDEXES);
+    }
+
     public static boolean isSystemTopic(TopicName topicName) {
         TopicName nonPartitionedTopicName = TopicName.get(topicName.getPartitionedTopicName());
         return isEventSystemTopic(nonPartitionedTopicName) || isTransactionInternalName(nonPartitionedTopicName);

@@ -52,6 +52,11 @@ public final class LedgerMetadataUtils {
     public static final String METADATA_PROPERTY_DELAYED_INDEX_TOPIC = "pulsar/delayedIndexTopic";
     public static final String METADATA_PROPERTY_DELAYED_INDEX_CURSOR = "pulsar/delayedIndexCursor";
 
+    public static final byte[] METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT =
+            "transaction-buffer-snapshot".getBytes(StandardCharsets.UTF_8);
+    public static final String METADATA_PROPERTY_TRANSACTION_BUFFER_SOURCE_TOPIC =
+            "pulsar/transactionBufferSourceTopic";
+
     /**
      * Build base metadata for every ManagedLedger.
      *
@@ -123,6 +128,21 @@ public final class LedgerMetadataUtils {
                 METADATA_PROPERTY_DELAYED_INDEX_BUCKET_KEY, bucketKey.getBytes(StandardCharsets.UTF_8),
                 METADATA_PROPERTY_DELAYED_INDEX_TOPIC, topicName.getBytes(StandardCharsets.UTF_8),
                 METADATA_PROPERTY_DELAYED_INDEX_CURSOR, cursorName.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    /**
+     * Build metadata for a transaction buffer snapshot ledger.
+     *
+     * @param sourceTopic the name of the user topic whose transaction buffer state is stored in this ledger
+     * @return an immutable map which describes the transaction buffer snapshot ledger
+     */
+    public static Map<String, byte[]> buildMetadataForTransactionBufferSnapshot(String sourceTopic) {
+        return Map.of(
+                METADATA_PROPERTY_APPLICATION, METADATA_PROPERTY_APPLICATION_PULSAR,
+                METADATA_PROPERTY_COMPONENT, METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT,
+                METADATA_PROPERTY_TRANSACTION_BUFFER_SOURCE_TOPIC,
+                        sourceTopic.getBytes(StandardCharsets.UTF_8)
         );
     }
 

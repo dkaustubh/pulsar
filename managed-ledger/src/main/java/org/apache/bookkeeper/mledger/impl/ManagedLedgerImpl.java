@@ -4593,6 +4593,7 @@ public class ManagedLedgerImpl implements ManagedLedger, CreateCallback {
         CompletableFuture<LedgerHandle> ledgerFutureHook = new CompletableFuture<>();
         Map<String, byte[]> finalMetadata = new HashMap<>();
         finalMetadata.putAll(ledgerMetadata);
+        finalMetadata.putAll(config.getLedgerCustomMetadata());
         finalMetadata.putAll(metadata);
         if (config.getBookKeeperEnsemblePlacementPolicyClassName() != null
             && config.getBookKeeperEnsemblePlacementPolicyProperties() != null) {
