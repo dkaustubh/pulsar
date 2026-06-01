@@ -28,6 +28,7 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,8 +38,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import lombok.Cleanup;
+import org.apache.bookkeeper.client.PulsarMockBookKeeper;
+import org.apache.bookkeeper.client.PulsarMockLedgerHandle;
 import org.apache.bookkeeper.mledger.Position;
 import org.apache.bookkeeper.mledger.PositionFactory;
+import org.apache.bookkeeper.mledger.impl.LedgerMetadataUtils;
 import org.apache.http.HttpStatus;
 import org.apache.pulsar.broker.BrokerTestUtil;
 import org.apache.pulsar.broker.ServiceConfiguration;
@@ -1171,6 +1175,97 @@ public class AdminApiTransactionTest extends MockedPulsarServiceBaseTest {
         assertNotNull(internalStats.ledgers.get(0).metadata);
         assertEquals(persistentTopicStats.ledgers.size(), internalStats.ledgers.size());
         assertEquals(persistentTopicStats.cursors.size(), internalStats.cursors.size());
+    }
+
+    @Test(timeOut = 30000)
+    public void testTransactionBufferSnapshotLedgersAreTaggedWithPurposeAndTopic() throws Exception {
+        initTransaction(1);
+
+        // ── Single-snapshot path ──────────────────────────────────────────────
+        pulsar.getConfig().setTransactionBufferSegmentedSnapshotEnabled(false);
+        final String singleSnapshotTopic =
+                "persistent://public/default/testTxnBufSnapshotMetadata-single";
+        admin.topics().createNonPartitionedTopic(singleSnapshotTopic);
+        Producer<byte[]> producer =
+                pulsarClient.newProducer(Schema.BYTES).topic(singleSnapshotTopic).create();
+        TransactionImpl txn = (TransactionImpl) getTransaction();
+        producer.newMessage(txn).value("msg".getBytes()).send();
+        txn.abort().get();
+        producer.close();
+
+        // ── Segmented-snapshot path ───────────────────────────────────────────
+        pulsar.getConfig().setTransactionBufferSnapshotSegmentSize(9);
+        pulsar.getConfig().setTransactionBufferSegmentedSnapshotEnabled(true);
+        final String segmentedSnapshotTopic =
+                "persistent://public/default/testTxnBufSnapshotMetadata-segmented";
+        admin.topics().createNonPartitionedTopic(segmentedSnapshotTopic);
+        producer = pulsarClient.newProducer(Schema.BYTES).topic(segmentedSnapshotTopic).create();
+        txn = (TransactionImpl) getTransaction();
+        producer.newMessage(txn).value("msg".getBytes()).send();
+        txn.abort().get();
+        producer.close();
+
+        // Wait until at least one snapshot ledger has been written for each path.
+        PulsarMockBookKeeper mockBk = pulsarTestContext.getMockBookKeeper();
+        Awaitility.await().untilAsserted(() -> assertTrue(
+                countTransactionBufferSnapshotLedgers(mockBk) > 0,
+                "Expected at least one transaction-buffer-snapshot ledger to be created"));
+
+        // Every ledger tagged as a transaction-buffer-snapshot must carry:
+        //   component = "transaction-buffer-snapshot"
+        //   pulsar/transactionBufferSourceTopic = the snapshot system-topic name
+        for (PulsarMockLedgerHandle lh : mockBk.getLedgerMap().values()) {
+            Map<String, byte[]> meta = lh.getLedgerMetadata().getCustomMetadata();
+            byte[] componentBytes = meta.get(LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT);
+            if (componentBytes == null) {
+                continue;
+            }
+            String component = new String(componentBytes, StandardCharsets.UTF_8);
+            if (!component.equals(new String(
+                    LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT,
+                    StandardCharsets.UTF_8))) {
+                continue;
+            }
+            // application tag must be "pulsar"
+            byte[] appBytes = meta.get(LedgerMetadataUtils.METADATA_PROPERTY_APPLICATION);
+            assertNotNull(appBytes, "application tag must be present on transaction-buffer-snapshot ledger");
+            assertEquals(new String(appBytes, StandardCharsets.UTF_8),
+                    new String(LedgerMetadataUtils.METADATA_PROPERTY_APPLICATION_PULSAR,
+                            StandardCharsets.UTF_8));
+            // source-topic tag must be present and non-empty
+            byte[] sourceTopicBytes =
+                    meta.get(LedgerMetadataUtils.METADATA_PROPERTY_TRANSACTION_BUFFER_SOURCE_TOPIC);
+            assertNotNull(sourceTopicBytes,
+                    "pulsar/transactionBufferSourceTopic tag must be present on "
+                            + "transaction-buffer-snapshot ledger");
+            String sourceTopic = new String(sourceTopicBytes, StandardCharsets.UTF_8);
+            assertFalse(sourceTopic.isEmpty(),
+                    "pulsar/transactionBufferSourceTopic must not be empty");
+            // The source topic must be one of the known snapshot system-topic names
+            assertTrue(
+                    sourceTopic.endsWith(SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT)
+                            || sourceTopic.endsWith(SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT_SEGMENTS)
+                            || sourceTopic.endsWith(SystemTopicNames.TRANSACTION_BUFFER_SNAPSHOT_INDEXES),
+                    "pulsar/transactionBufferSourceTopic '" + sourceTopic
+                            + "' must be a transaction-buffer snapshot system topic");
+        }
+    }
+
+    private int countTransactionBufferSnapshotLedgers(PulsarMockBookKeeper mockBk) {
+        int count = 0;
+        for (PulsarMockLedgerHandle lh : mockBk.getLedgerMap().values()) {
+            Map<String, byte[]> meta = lh.getLedgerMetadata().getCustomMetadata();
+            byte[] componentBytes = meta.get(LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT);
+            if (componentBytes == null) {
+                continue;
+            }
+            if (new String(componentBytes, StandardCharsets.UTF_8).equals(
+                    new String(LedgerMetadataUtils.METADATA_PROPERTY_COMPONENT_TRANSACTION_BUFFER_SNAPSHOT,
+                            StandardCharsets.UTF_8))) {
+                count++;
+            }
+        }
+        return count;
     }
 
     @Test

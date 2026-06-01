@@ -22,6 +22,7 @@ import static com.google.common.base.Preconditions.checkArgument;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
@@ -83,6 +84,7 @@ public class ManagedLedgerConfig {
     private Clock clock = Clock.systemUTC();
     private ManagedLedgerInterceptor managedLedgerInterceptor;
     private Map<String, String> properties;
+    private Map<String, byte[]> ledgerCustomMetadata = Collections.emptyMap();
     private int inactiveLedgerRollOverTimeMs = 0;
     private long inactiveOffloadedLedgerEvictionTimeMs = 0;
     @Getter
@@ -719,6 +721,14 @@ public class ManagedLedgerConfig {
 
     public void setProperties(Map<String, String> properties) {
         this.properties = properties;
+    }
+
+    public Map<String, byte[]> getLedgerCustomMetadata() {
+        return ledgerCustomMetadata;
+    }
+
+    public void setLedgerCustomMetadata(Map<String, byte[]> ledgerCustomMetadata) {
+        this.ledgerCustomMetadata = ledgerCustomMetadata != null ? ledgerCustomMetadata : Collections.emptyMap();
     }
 
     public boolean isDeletionAtBatchIndexLevelEnabled() {
